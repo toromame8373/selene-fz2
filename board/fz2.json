@@ -1,0 +1,65 @@
+{
+  "bands": [
+    {
+      "hi_khz": 767143,
+      "lo_khz": 473143,
+      "lock_seen": true,
+      "record": 188,
+      "source": "t",
+      "step_hz": 15625,
+      "tuned_by": "host"
+    }
+  ],
+  "card": {
+    "evidence": "unknown",
+    "polarity": null,
+    "slot": false
+  },
+  "demod": {
+    "addr_s": null,
+    "addr_s2": null,
+    "addr_t": "0x18",
+    "addr_t2": null,
+    "driver": "tc9052x",
+    "evidence": "inferred",
+    "module": "Sony SMT-MJ111",
+    "part": "TC90517"
+  },
+  "evidence": "measured",
+  "i2c": "aux-slot",
+  "id": "fz2",
+  "loader": {
+    "base": "0x000e9000",
+    "boot": "0x000e1000",
+    "bytes": "0x393c",
+    "complete": "0x000ea8c8",
+    "crc32": "0x9d33c472",
+    "family": "selene",
+    "hook": "0x000ea6fc",
+    "hook_crc32": "0x61b6d96b",
+    "name": "GV-MVP/FZ2",
+    "resume_mask": "0x000ea704",
+    "resume_plain": "0x000ea75a",
+    "staging": "0x000c4620",
+    "state": "0x00082008"
+  },
+  "name": "I-O DATA GV-MVP/FZ2",
+  "ts": {
+    "in0": "0x06070000",
+    "in1": "0x04000000",
+    "evidence": "measured"
+  },
+  "tuner": {
+    "addr": null,
+    "evidence": "unknown",
+    "part": null
+  },
+  "tuners": 1,
+  "usb": "04BB:0541",
+  "fe_power": {
+    "sel": "0x02f4",
+    "dat": "0x03ff",
+    "reset": null,
+    "evidence": "measured"
+  }
+}
