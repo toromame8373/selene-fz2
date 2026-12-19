@@ -1,0 +1,27 @@
+name: build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  build-x64:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure (MSVC x64)
+        run: cmake -S bondriver -B build -A x64
+      - name: Build
+        run: cmake --build build --config Release
+      - name: Verify export
+        shell: pwsh
+        run: |
+          $dumpbin = Get-ChildItem "${env:ProgramFiles}\Microsoft Visual Studio" -Recurse -Filter dumpbin.exe | Select-Object -First 1
+          & $dumpbin.FullName /exports build\Release\BonDriver_FZ2.dll | Tee-Object exports.txt
+          if (-not (Select-String -Path exports.txt -Pattern CreateBonDriver)) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BonDriver_FZ2-x64
+          path: |
+            build/Release/BonDriver_FZ2.dll
+            bondriver/BonDriver_FZ2.ini
+            bondriver/README.md
