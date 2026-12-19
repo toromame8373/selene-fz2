@@ -1,0 +1,75 @@
+#!/bin/sh
+# FZ2 (GV-MVP/FZ2 + CFW) tuner command for Mirakurun: TS (MULTI2 scrambled) to stdout
+# usage: fz2-ts --channel <channel 13..62>
+#
+# Hardening: one instance at a time (flock, held across the exec into
+# ts_grab), channel validation, CFW presence probe with retries and
+# RAM-only (re)install when absent, tune retry after a STOP, and a
+# final exec so Mirakurun's SIGTERM reaches ts_grab directly (it sends
+# STOP before exiting).  Nothing is written to non-volatile storage.
+CH=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --channel) [ $# -ge 2 ] || { echo "fz2-ts: --channel needs a value" >&2; exit 2; }
+               CH="$2"; shift 2;;
+    *) echo "fz2-ts: unknown argument: $1" >&2; exit 2;;
+  esac
+done
+case "$CH" in
+  ''|*[!0-9]*) echo "fz2-ts: bad channel: $CH" >&2; exit 2;;
+esac
+if [ "$CH" -lt 13 ] || [ "$CH" -gt 62 ]; then
+  echo "fz2-ts: channel out of range: $CH" >&2; exit 2
+fi
+BIN=/opt/bin
+DEV=04bb:0541
+
+# Serialise: the staging buffer is single, two tuner commands at once
+# would overwrite each other's frames.  Wait up to 15 s for a previous
+# instance to finish releasing the device, then fail rather than race.
+exec 9>"${FZ2_LOCK:-/tmp/fz2-ts.lock}" || { echo "fz2-ts: cannot open lock file" >&2; exit 1; }
+if ! flock -w 15 9; then
+  echo "fz2-ts: another FZ2 tuner command is running" >&2; exit 1
+fi
+
+probe() { "$BIN/fz2-ts_grab" probe --dev "$DEV" >/dev/null 2>&1; }
+
+ensure_cfw() {
+  # Already resident?  Probe is read-mostly (hook check + IDENTIFY).
+  i=0
+  while [ $i -lt 3 ]; do
+    probe && return 0
+    i=$((i + 1)); sleep 0.3
+  done
+  echo "fz2-ts: CFW not answering, installing into RAM" >&2
+  i=0
+  while [ $i -lt 2 ]; do
+    if "$BIN/fz2-frc1_load" install "$BIN/frc1-fz2.frc" >&2 && probe; then
+      return 0
+    fi
+    i=$((i + 1)); sleep 0.5
+  done
+  echo "fz2-ts: CFW install/probe failed" >&2
+  return 1
+}
+
+ensure_cfw || exit 1
+
+# Tune (fz2-tune already retries the whole sequence internally, so a
+# wrapper-level retry would only double the no-lock wait).  Exit 3
+# means the CFW vanished between probe and tune: reinstall once and
+# tune again.  Other failures clean up with a best-effort STOP.
+"$BIN/fz2-tune" "$CH"
+rc=$?
+if [ $rc -eq 3 ]; then
+  ensure_cfw || exit 1
+  "$BIN/fz2-tune" "$CH"
+  rc=$?
+fi
+if [ $rc -ne 0 ]; then
+  echo "fz2-ts: tune failed (rc=$rc)" >&2
+  "$BIN/fz2-ts_grab" stop --dev "$DEV" >/dev/null 2>&1
+  exit 1
+fi
+
+exec "$BIN/fz2-ts_grab" save - --seconds 0 --dev "$DEV"
